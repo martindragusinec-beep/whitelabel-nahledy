@@ -11,7 +11,7 @@ const dnes=new Date().toLocaleDateString('sv');D.querySelectorAll('[data-do]').f
 const track=(event,x)=>(window.dataLayer=window.dataLayer||[]).push({event,...x});
 const hero=D.querySelector('form.lead'),dlg=D.createElement('dialog');dlg.className='dlg';dlg.setAttribute('aria-label',hero.dataset.h);
 dlg.innerHTML=`<button type="button" class="x" aria-label="${T.x}">×</button><form class="lead" novalidate></form>`;Object.assign(dlg.lastChild.dataset,hero.dataset);D.body.append(dlg);
-let ctx='';const F=[...D.querySelectorAll('form.lead')],api=new Map();
+let ctx='',volba='';const F=[...D.querySelectorAll('form.lead')],api=new Map();
 F.forEach((f,i)=>{
  let pick='',mail=false,over={};const d=f.dataset;f.noValidate=true;
  const $=s=>f.querySelector(s);
@@ -24,7 +24,7 @@ F.forEach((f,i)=>{
  const build=()=>{f.innerHTML=`<h2 class="fh" tabindex="-1"></h2><div class="pg"><span></span></div><p class="st" aria-live="polite"></p><p class="cx" hidden></p>
  <div class="a"><p class="q">${nb(d.q)}</p><div class="opts">${d.o.split('|').map(o=>`<button type="button">${nb(o)}</button>`).join('')}</div><p class="note">${nb(d.p)}</p></div>
  <div class="b" hidden><p class="pk"></p><label class="fld k"><span class="lb"></span><input id="k${i}" aria-describedby="ek${i}"><span class="er" id="ek${i}"></span></label><button type="button" class="ln sw"></button><label class="fld n"><span class="lb">${T.name}</span><input id="n${i}" autocomplete="name" aria-describedby="en${i}"><span class="er" id="en${i}"></span></label><input class="hp" name="web2" tabindex="-1" autocomplete="off" aria-hidden="true" hidden><button class="btn go"></button><p class="note when">${nb(d.w)}</p><p class="note">${T.pv.replace('{pv}',d.pv)}</p><button type="button" class="ln back">${T.back}</button></div>`;
-  $('.opts').onclick=e=>{const b=e.target.closest('button');if(!b)return;pick=b.textContent;over={};track('lead_krok',{odpoved:pick});go(2,1)};
+  $('.opts').onclick=e=>{const b=e.target.closest('button');if(!b)return;pick=b.textContent;over={};track('lead_krok',{odpoved:pick});go(2,1);prenes(pick,f)};
   $('.back').onclick=()=>go(1,1);$('.sw').onclick=()=>{mail=!mail;kontakt();$('.k input').focus()};
   f.querySelectorAll('.fld input').forEach(x=>x.oninput=()=>err(x.closest('.fld')));kontakt();go(1);showCtx()};
  build();
@@ -37,8 +37,14 @@ F.forEach((f,i)=>{
   track('lead_odeslano',{odpoved:pick,zdroj:location.search});
   f.innerHTML=`<h2 class="fh" tabindex="-1">${T.done}</h2><p class="when">${nb(mail?d.wm:d.w)}</p><dl><dt>${T.at}</dt><dd class="v"></dd><dt>${T.rdy}</dt><dd>${nb(over.r||d.r)}</dd></dl>${URL_?'':`<p class="note">${T.demo}</p>`}`;
   f.querySelector('.v').textContent=v;f.querySelector('.fh').focus({preventScroll:true});if(f.getBoundingClientRect().top<0)f.scrollIntoView()};
- api.set(f,{showCtx,open:o=>{if(!$('.k'))build();over=o||{};if(over.pick){pick=over.pick;go(2)}else go(1);showCtx()}});
+ api.set(f,{showCtx,sync:p=>{if($('.k')&&!$('.a').hidden){pick=p;over={};go(2)}},open:o=>{if(!$('.k'))build();over=o||{};if(over.pick||volba){pick=over.pick||volba;go(2)}else go(1);showCtx()}});
 });
+// Odpověď platí pro celou stránku: formuláře pod místem, kde člověk vybral, už čekají na kontakt. Ty nad ním se nemění, aby stránka neposkočila.
+function prenes(p,od){volba=p;api.forEach((a,f)=>{if(f!=od&&!f.closest('dialog')&&od.compareDocumentPosition(f)&4)a.sync(p)})}
+// Otázka uprostřed stránky otevře rovnou krok s kontaktem
+D.querySelectorAll('.mq .opts button').forEach(b=>b.onclick=()=>{const p=b.textContent;track('lead_krok',{odpoved:p,misto:'stred'});prenes(p,b);if(!dlg.showModal)return hero.scrollIntoView();api.get(dlg.querySelector('form')).open({pick:p});dlg.showModal();dlg.querySelector('.fh').focus()});
+// Reklama na konkrétní odpověď: ?o=1 až ?o=4 ji rovnou vybere
+{const p=hero.querySelectorAll('.opts button')[new URLSearchParams(location.search).get('o')-1]?.textContent;if(p){volba=p;api.forEach((a,f)=>f.closest('dialog')||a.sync(p))}}
 // Výsledek nástroje se přidá k poptávce
 window.leadCtx=x=>{ctx=x;api.forEach(a=>a.showCtx())};
 // Tlačítka na stránce otevřou formulář na místě, člověk neztratí, kde četl
@@ -49,7 +55,7 @@ D.querySelectorAll('.ba').forEach(b=>{const r=b.querySelector('input');r.oninput
 const k=new URLSearchParams(location.search).get('k'),nas=[...D.querySelectorAll('main .calc,main .fr,main .pick,main .ck,main input[type=range]')].filter(e=>!e.closest('.ba,form')),cil=k=='cena'?D.querySelector('main .calc,main .fr'):k=='nastroj'?nas[0]:null;if(cil)addEventListener('load',()=>cil.closest('section').scrollIntoView());
 // Lišta s výzvou se ukáže, jen když není vidět žádný formulář na stránce
 const s=D.querySelector('.sticky'),vis=new Set();
-if(s){const io=new IntersectionObserver(es=>{es.forEach(e=>e.isIntersecting?vis.add(e.target):vis.delete(e.target));s.classList.toggle('on',!vis.size)});F.forEach(f=>f.closest('dialog')||io.observe(f))}
+if(s){const io=new IntersectionObserver(es=>{es.forEach(e=>e.isIntersecting?vis.add(e.target):vis.delete(e.target));s.classList.toggle('on',!vis.size)});F.forEach(f=>f.closest('dialog')||io.observe(f));D.querySelectorAll('.mq').forEach(m=>io.observe(m))}
 // Tag Manager se načte až po souhlasu a jen když je vyplněné <meta name="gtm-id">
 if(GTM){const load=()=>{track('gtm.js',{'gtm.start':Date.now()});const x=D.createElement('script');x.async=true;x.src='https://www.googletagmanager.com/gtm.js?id='+GTM;D.head.append(x)};const c=localStorage.getItem('mereni');
 if(c=='ano')load();else if(c!='ne'){const b=D.createElement('div');b.className='souhlas';b.innerHTML=`<p>${T.ck}</p><button>${T.yes}</button><button>${T.no}</button>`;D.body.append(b);b.querySelectorAll('button').forEach((k,i)=>k.onclick=()=>{localStorage.setItem('mereni',i?'ne':'ano');if(!i)load();b.remove()})}}
